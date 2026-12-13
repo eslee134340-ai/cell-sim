@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="동물세포와 식물세포의 구조, 세포소기관의 기능, 세포 내 에너지 생산·단백질 합성·광합성 과정을 3D로 탐구하는 생명과학 학습 자료.">
+<title>세포 속 반응, 한 분자씩 따라가기</title>
+<meta name="claude:search" content="동물세포와 식물세포를 3D로 돌려 보며 배우는 생명과학 학습 자료. 소기관 기능, 에너지 생산, 단백질 합성, 광합성을 단계별 애니메이션으로 보고 단면 보기와 확대·축소를 사용할 수 있다.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0b1626;color:#e8f0ff;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}#side{display:contents}
+#top{order:1}#view{order:2;flex:1;min-height:180px;position:relative;overflow:hidden}#bottom{order:3;max-height:36%;overflow:auto}
+#stage,#labels{position:absolute;inset:0}#labels{pointer-events:none;overflow:hidden}
+.lab{position:absolute;transform:translate(-50%,-100%);background:rgba(8,16,32,.85);border:1px solid #7fb0ff88;padding:1px 7px;border-radius:6px;font-size:12px;white-space:nowrap}
+.lab.tag{background:#fff;color:#10203a;font-weight:600;border-color:#fff}
+.panel{background:#101d36;border:1px solid rgba(140,180,255,.25);padding:8px 10px;font-size:13px}
+#info{display:none;position:absolute;left:8px;top:8px;width:min(260px,calc(100% - 76px));max-height:45%;overflow:auto;border-radius:12px;background:rgba(10,20,40,.9)}
+#info.open{display:block}#info h2{margin:0 0 3px;font-size:15px}#info p{margin:0;line-height:1.5;color:#cfe0ff}
+#bClose{float:right;min-height:0;padding:0 8px}
+#tools{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}#tools button{width:52px;height:44px;padding:0}
+#cap{font-size:14px;line-height:1.55;margin-bottom:4px}#cap b{color:#ffe08a}#sub{color:#8fe0b0;min-height:1.3em;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,summary{background:#1c3157;color:#e8f0ff;border:1px solid #3d639f;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;touch-action:manipulation}
+button.on{background:#3b7bff;border-color:#9bbcff}label{display:inline-flex;align-items:center;gap:5px;min-height:32px}input[type=range]{width:100px}
+details{margin-top:6px}summary{display:inline-block}.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.legend{font-size:11px;color:#b9c9e6;margin-top:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px 0 8px}
+@media(pointer:coarse){button,summary{min-height:42px;min-width:42px}input[type=range]{height:32px}}
+@media(orientation:landscape) and (min-width:640px){
+ #app{flex-direction:row}#view{order:1}#side{display:flex;flex-direction:column;order:2;width:clamp(270px,32vw,380px);overflow:auto}
+ #bottom{max-height:none;overflow:visible;flex:1 0 auto}
+}
+</style></head>
+<body>
+<div id="app">
+<div id="view"><div id="stage"></div><div id="labels"></div>
+ <div class="panel" id="info" aria-live="polite"></div>
+ <div id="tools"><button id="bIn" aria-label="확대">＋</button><button id="bOut" aria-label="축소">－</button><button id="bFit">전체</button><button id="bCut" aria-pressed="false">단면</button></div>
+</div>
+<div id="side">
+<div class="panel" id="top">
+ <div class="row"><button id="bAnimal" class="on">동물세포</button><button id="bPlant">식물세포</button></div>
+ <div class="row" style="margin-top:6px"><button id="rEnergy" class="on">⚡ 에너지 생성</button><button id="rProtein">🧬 단백질 합성</button><button id="rPhoto" style="display:none">☀️ 광합성</button></div>
+ <details><summary>소기관 · 설정</summary><div class="chips" id="chips"></div>
+  <div class="row"><label><input type="checkbox" id="cRot"> 자동회전</label><label><input type="checkbox" id="cTag" checked> 이름표</label><label><input type="checkbox" id="cAuto" checked> 자동 진행</label>
+  <label>속도 <input type="range" id="rSpeed" min="0.3" max="2.5" step="0.1" value="1"></label><label>막 투명도 <input type="range" id="rOp" min="0.03" max="0.4" step="0.01" value="0.16"></label></div>
+  <div class="legend">원자 색:<i style="background:#555a60"></i>탄소<i style="background:#e53935"></i>산소<i style="background:#f4f4f4"></i>수소<i style="background:#3f5bff"></i>질소　분자는 크게 확대해 그렸습니다.</div></details>
+</div>
+<div class="panel" id="bottom">
+ <div class="row" style="margin-bottom:6px"><span id="steps" class="row"></span><button id="bPrev" aria-label="이전">◀</button><button id="bPlay" aria-label="재생/정지">⏸</button><button id="bNext" aria-label="다음">▶</button><button id="bRe" aria-label="처음부터">↻</button></div>
+ <div id="cap"></div><div id="sub"></div>
+</div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+window.onerror=()=>{if(!document.querySelector('canvas'))document.getElementById('stage').innerHTML='<p style="padding:24px;line-height:1.6">3D 화면을 열지 못했습니다. 인터넷 연결을 확인하고 Safari 또는 Chrome에서 다시 열어 주세요.</p>';};
+</script>
+<script>
+/* ============ 0. 기본 설정 ============ */
+const $=id=>document.getElementById(id), V=THREE.Vector3, PI=Math.PI, V0=new V();
+const rr=(a,b)=>a+Math.random()*(b-a), randDir=()=>new V(rr(-1,1),rr(-1,1),rr(-1,1)).normalize(), jit=s=>new V(rr(-s,s),rr(-s,s),rr(-s,s));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b1626);
+const camera=new THREE.PerspectiveCamera(45,1,.1,200); camera.position.set(4,5,17);
+const renderer=new THREE.WebGLRenderer({antialias:true}); if(!renderer.getContext())throw 0; renderer.localClippingEnabled=true; renderer.setPixelRatio(Math.min(devicePixelRatio,2)); $('stage').appendChild(renderer.domElement);
+const controls=new THREE.OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.minDistance=2.5; controls.maxDistance=40;
+scene.add(new THREE.AmbientLight(0xffffff,.7)); const dl=new THREE.DirectionalLight(0xffffff,.8); dl.position.set(8,12,10); scene.add(dl);
+let uz=1;
+function resize(){const v=$('view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.zoom=Math.min(1,Math.max(.52,w/h/1.2))*uz;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe($('view')); resize();
+
+/* ============ 1. 교과서(그림 Ⅲ-24) 기준 명칭·기능 ============ */
+const INFO={
+ membrane:['세포막','세포 안팎으로의 물질 출입을 조절합니다. (노란 부분: 물질이 지나는 통로)'],
+ wall:['세포벽','세포의 형태를 유지합니다. (식물세포)'],
+ cyto:['세포질','세포막 안쪽을 채우는 액체. 소기관 사이로 물질이 이동합니다.'],
+ nucleus:['핵','세포의 생명활동을 조절합니다. 유전 정보(DNA)가 들어 있습니다. (그림에서 연보라색 둥근 공 모양)'],
+ mito:['마이토콘드리아','세포의 생명활동에 필요한 에너지를 생산합니다.'],
+ chloro:['엽록체','광합성 장소입니다. (식물세포)'],
+ ribo:['라이보솜','단백질 합성 장소입니다.'],
+ er:['소포체','물질 이동 통로입니다. (핵을 둘러싼 파란색 주름막이며, 표면의 금색 알갱이는 라이보솜)'],
+ golgi:['골지체','물질을 분비합니다.'],
+ vacuole:['액포','물, 노폐물 등을 저장합니다. (식물세포)']};
+
+/* ============ 2. 세포 모형 (교과서 색감: 핵=보라, 소포체=진보라, 골지체=청록, 마이토콘드리아=붉은색, 엽록체=초록) ============ */
+const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.05,emissive:c,emissiveIntensity:0},o));
+const ell=(m,sx,sy,sz,r=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),m);o.scale.set(sx,sy,sz);return o;};
+const PORT_DIRS=[[1,.2,.6],[-1,.3,.5],[.2,1,.4],[.1,-1,.5],[.8,-.3,1],[-.8,.2,1],[.9,.1,-.8],[-.9,-.2,-.7]];
+function makeCell(type){
+  const plant=type==='plant',cell={type,plant,group:new THREE.Group(),parts:{},solids:[],shells:[],ports:[]};
+  scene.add(cell.group);
+  const [A,B,C]=plant?[6,4.2,4.2]:[5.6,4,4.4];
+  cell.bound=d=>{const k=plant?Math.max(Math.abs(d.x)/A,Math.abs(d.y)/B,Math.abs(d.z)/C):Math.hypot(d.x/A,d.y/B,d.z/C);return d.clone().divideScalar(k);};
+  const rand=r=>plant?new V(rr(-1,1)*(A-r-.4),rr(-1,1)*(B-r-.4),rr(-1,1)*(C-r-.4)):randDir().multiplyScalar(Math.cbrt(Math.random())).multiply(new V(A-r-.4,B-r-.4,C-r-.4));
+  cell.place=r=>{for(let t=0;t<400;t++){const p=rand(r);if(cell.solids.every(s=>p.distanceTo(s.p)>s.r+r+.1)){cell.solids.push({p,r});return p;}}return rand(r);};
+  const add=(key,o,pos)=>{o.userData.key=key;o.userData.flash=0;o.position.copy(pos);cell.group.add(o);(cell.parts[key]=cell.parts[key]||[]).push(o);return o;};
+  // 세포막 / 세포벽
+  const ms=new THREE.MeshPhongMaterial({color:0x5aa9ff,transparent:true,opacity:.16,depthWrite:false,emissive:0x5aa9ff,emissiveIntensity:0});
+  const mem=plant?new THREE.Mesh(new THREE.BoxGeometry(2*A-.2,2*B-.2,2*C-.2),ms):ell(ms,A,B,C);
+  add('membrane',mem,V0); cell.shells.push({m:ms,off:0});
+  if(plant){const wm=new THREE.MeshPhongMaterial({color:0x59b043,transparent:true,opacity:.26,depthWrite:false,emissive:0x59b043,emissiveIntensity:0});
+    add('wall',new THREE.Mesh(new THREE.BoxGeometry(2*A+.5,2*B+.5,2*C+.5),wm),V0); cell.shells.push({m:wm,off:.1});}
+  // 막 단백질 통로(교과서의 노란색 막단백질) → 물질이 드나드는 '출입구'
+  PORT_DIRS.forEach(a=>{const d=new V(...a).normalize(),p=cell.bound(d);let n=d.clone();
+    if(plant){const ax=Math.abs(p.x)/A>Math.abs(p.y)/B&&Math.abs(p.x)/A>Math.abs(p.z)/C?'x':Math.abs(p.y)/B>Math.abs(p.z)/C?'y':'z';n=new V();n[ax]=Math.sign(p[ax]);}
+    const ch=new THREE.Mesh(new THREE.CylinderGeometry(.24,.3,.5,14),std(0xf2c744,{emissiveIntensity:.15}));
+    ch.quaternion.setFromUnitVectors(new V(0,1,0),n); add('membrane',ch,p);
+    cell.ports.push({d,in:p.clone(),out:p.clone().addScaledVector(n,3.4)});});
+  // 핵 + 핵소체
+  const nPos=plant?new V(-3,1.3,0):new V(-1.3,.9,0),nR=plant?1.4:1.8,erR=nR+1.2;
+  cell.gPos=plant?new V(-.5,-1,2.3):new V(3,1.6,1.2);   // 골지체는 핵·소포체와 떨어진 고정 위치
+  cell.solids.push({p:nPos,r:erR},{p:cell.gPos,r:1.3});cell.nPos=nPos;cell.nR=nR;
+  const nuc=new THREE.Group(); nuc.add(ell(std(0xb08cff,{transparent:true,opacity:.85}),1,1,1,nR)); nuc.add(ell(std(0x5a2fb0),1,1,1,nR*.42));
+  add('nucleus',nuc,nPos);
+  // 소포체: 핵을 감싸는 주름 막 + 표면의 라이보솜(금색 알갱이)
+  [[nR+.5,0],[nR+.75,1],[nR+1,2]].forEach(([r,i])=>{
+    const ps=i?rr(0,6):-.1*PI, shell=new THREE.Mesh(new THREE.SphereGeometry(r,28,18,ps,1.7*PI,.12*PI,.76*PI),std(0x2f80ed,{side:THREE.DoubleSide,transparent:true,opacity:.8}));
+    if(i)shell.rotation.set(rr(0,3),rr(0,3),0); add('er',shell,nPos);
+    for(let k=0;k<14;k++){const ph=ps+rr(0,1.7*PI),th=rr(.15,.85)*PI,dot=ell(std(0xf2c230),1,1,1,.1);
+      dot.position.set(-r*Math.cos(ph)*Math.sin(th),r*Math.cos(th),r*Math.sin(ph)*Math.sin(th));dot.userData={key:'ribo',flash:0};shell.add(dot);(cell.parts.ribo=cell.parts.ribo||[]).push(dot);}
+    if(!i){const dot=ell(std(0xf2c230),1,1,1,.1);dot.position.set(0,0,r);dot.userData={key:'ribo',flash:0};shell.add(dot);cell.parts.ribo.push(dot);cell.mainRibo=nPos.clone().add(new V(0,0,r));cell.mainDot=dot;}});
+  // 식물: 큰 액포, 엽록체
+  if(plant){cell.solids.push({p:new V(2.4,.3,.2),r:2.5});
+    add('vacuole',ell(std(0xdde8ee,{transparent:true,opacity:.3,depthWrite:false}),1.15,.9,.9,2.6),new V(2.4,.3,.2));
+    const chG=s=>{const g=new THREE.Group();g.add(ell(std(0x3f9a3a,{transparent:true,opacity:.6,depthWrite:false}),1,.55,.7,1.8*s));for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j+=2)for(let q=0;q<3;q++){const d=new THREE.Mesh(new THREE.CylinderGeometry(.3*s,.3*s,.1*s,12),std(0x1c6a2a,{transparent:true,opacity:.55}));d.position.set(k*.6*s,(q-1)*.16*s,j*.35*s);g.add(d);}return g;};
+    const cp=new V(1,-2.8,1);cell.solids.push({p:new V(-3.4,-2.6,.9),r:2},{p:cp,r:2});add('chloro',chG(1),cp);   // 광합성 확대용 큰 엽록체(축 정렬)
+    for(let i=0;i<3;i++){const g=chG(.5);
+      for(let k=0;k<3;k++){const d=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.12,12),std(0x1c6a2a));d.position.y=(k-1)*.22;g.add(d);}
+      g.rotation.set(rr(0,3),rr(0,3),rr(0,3));add('chloro',g,cell.place(1));}}
+  // 마이토콘드리아: 첫 번째가 '반응 확대용' 큰 모형(축 정렬), 나머지는 작게
+  const mitoG=s=>{const g=new THREE.Group();g.add(ell(std(0xe0566e,{transparent:true,opacity:.5,depthWrite:false}),1,.56,.56,1.8*s));
+    for(let k=-2;k<=2;k++){const c=ell(std(0xa02040,{transparent:true,opacity:.35}),.06,.4,.36,1.8*s);c.position.x=k*.5*s;g.add(c);}return g;};
+  const m0=plant?new V(-3.4,-2.6,.9):new V(2.5,-1.4,.4); cell.solids.push({p:m0,r:2}); add('mito',mitoG(1),m0);
+  for(let i=0;i<(plant?1:2);i++){const g=mitoG(.5);g.rotation.set(rr(0,3),rr(0,3),rr(0,3));add('mito',g,cell.place(1));}
+  // 골지체
+  {const g=new THREE.Group();for(let k=0;k<4;k++){const s=ell(std(0x2ecc9a),1,.12,.75,.9);s.position.set(0,(k-1.5)*.26,0);s.scale.x=1-.1*Math.abs(k-1.5);g.add(s);}
+   g.rotation.z=.3;add('golgi',g,cell.gPos);}
+  return cell;
+}
+const cells={animal:makeCell('animal'),plant:makeCell('plant')}; let cell=cells.animal; cells.plant.group.visible=false;
+/* 이름표: 멀리서 볼 때 소기관 이름을 항상 표시(핵·소포체 구분용) */
+function tagsFor(c){const d=(t,f)=>{const e=document.createElement('div');e.className='lab tag';e.textContent=t;$('labels').appendChild(e);return{d:e,get:f};},P=k=>c.parts[k][0].position,r=c.nR+.5;
+  c.tags=[d('핵',v=>v.copy(c.nPos).add(new V(0,c.nR+.2,0))),d('소포체',v=>v.copy(c.nPos).add(new V(0,-.81*r,.59*r))),d('마이토콘드리아',v=>v.copy(P('mito')).add(new V(0,1.2,0))),d('골지체',v=>v.copy(P('golgi')).add(new V(0,.8,0))),d('라이보솜',v=>v.copy(c.mainRibo))];
+  if(c.plant)c.tags.push(d('엽록체',v=>v.copy(P('chloro')).add(new V(0,1.3,0))),d('액포',v=>v.copy(P('vacuole')).add(new V(0,2.3,0))));}
+tagsFor(cells.animal);tagsFor(cells.plant);
+/* 단면: 세포와 큰 소기관을 각자의 중심에서 자르고, 잘린 면을 색으로 채운다 */
+function makeCut(c){const F=c.faces=[],P=c.parts,G=c.group;
+ const face=(par,sh,col,x,y,z,op=1,key)=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(sh,48),new THREE.MeshBasicMaterial({color:col,side:2,transparent:op<1,opacity:op,depthWrite:op===1}));m.position.set(x,y,z);m.visible=false;if(key)m.userData.key=key;par.add(m);F.push(m);};
+ const oval=(a,b,p=new THREE.Shape())=>{p.absellipse(0,0,a,b,0,PI*2);return p;};
+ const box=(a,b,p=new THREE.Shape())=>{p.moveTo(-a,-b);p.lineTo(a,-b);p.lineTo(a,b);p.lineTo(-a,b);p.lineTo(-a,-b);return p;};
+ const ring=(f,a,b,t)=>{const s=f(a,b);s.holes.push(f(a-t,b-t,new THREE.Path()));return s;};
+ const [A,B]=c.plant?[6,4.2]:[5.6,4],f=c.plant?box:oval;
+ face(G,f(A-.1,B-.1),0x2b5a8f,0,0,-.05,.4,'cyto');face(G,ring(f,A,B,.22),0x7cc6ff,0,0,0,1,'membrane');
+ if(c.plant){face(G,ring(box,A+.35,B+.35,.34),0x6fd04f,0,0,0,1,'wall');
+  face(G,oval(2.99,2.34),0xcfe6f2,2.4,.3,.2,.35,'vacuole');face(G,ring(oval,2.99,2.34,.12),0xbfe0f5,2.4,.3,.21,1,'vacuole');}
+ const n=P.nucleus[0],r=c.nR;face(n,oval(r,r),0xd9c4ff,0,0,.01);face(n,ring(oval,r,r,.15),0x7c4fd0,0,0,.02);face(n,oval(r*.42,r*.42),0x5a2fb0,0,0,.03);
+ const m=P.mito[0];face(m,oval(1.8,1),0xf2a0b0,0,0,.01);face(m,ring(oval,1.8,1,.16),0xc2334f,0,0,.02);
+ for(let k=-2;k<=2;k++)face(m,box(.07,.5-Math.abs(k)*.09),0xa02040,k*.55,k%2?-.18:.18,.03);
+ if(c.plant){const h=P.chloro[0];face(h,oval(1.8,.99),0xb5e39a,0,0,.01);face(h,ring(oval,1.8,.99,.14),0x2e7a2c,0,0,.02);
+  for(let k=-1;k<=1;k++)for(let q=-1;q<=1;q++)face(h,box(.3,.07),0x1c6a2a,k*.78,q*.21,.03);}}
+Object.values(cells).forEach(makeCut);
+function setCut(on){Object.values(cells).forEach(c=>{const P=c.parts;c.faces.forEach(f=>f.visible=on);
+ const clip=(o,z)=>{const pl=[new THREE.Plane(new V(0,0,-1),z)];o.traverse(x=>{if(!x.isMesh||c.faces.includes(x)||x===c.mainDot)return;const t=x.material;if(t.userData.side===undefined)t.userData.side=t.side;t.clippingPlanes=on?pl:null;t.side=on?2:t.userData.side;t.needsUpdate=true;});};
+ [...P.membrane,...(P.wall||[])].forEach(o=>clip(o,0));[P.nucleus[0],...P.er].forEach(o=>clip(o,c.nPos.z));
+ [P.mito[0],...(c.plant?[P.chloro[0],P.vacuole[0]]:[])].forEach(o=>clip(o,o.position.z));});}
+
+/* ============ 3. 분자 엔진: 원자(구)+결합(막대)로 실제 구조를 그리고, 결합을 끊고/잇는다 ============ */
+const EL={C:[0x555a60,.12],O:[0xe53935,.11],H:[0xf4f4f4,.07],N:[0x3f5bff,.115]};
+const sphG=new THREE.SphereGeometry(1,16,12),cylG=new THREE.CylinderGeometry(1,1,1,8,1),mats={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshStandardMaterial({color:c,roughness:.35}));
+const bondMat=new THREE.MeshStandardMaterial({color:0xcfd6df,roughness:.6});
+const molRoot=new THREE.Group(); scene.add(molRoot);
+let atoms=[],bonds=[],props=[],labs=[];
+function atom(el,p,col,r){const e=EL[el]||[0xffffff,.1],m=new THREE.Mesh(sphG,mat(col||e[0]));m.scale.setScalar(r||e[1]);m.position.copy(p);m.renderOrder=2;molRoot.add(m);const a={m,el};atoms.push(a);return a;}
+function bond(a,b,o=1){const ms=[];for(let i=0;i<o;i++){const m=new THREE.Mesh(cylG,bondMat);molRoot.add(m);ms.push(m);}bonds.push({a,b,o,ms});}
+function unbond(a,b){bonds=bonds.filter(x=>{if((x.a===a&&x.b===b)||(x.a===b&&x.b===a)){x.ms.forEach(m=>molRoot.remove(m));return false;}return true;});}
+function unbondAll(a){bonds=bonds.filter(x=>{if(x.a===a||x.b===a){x.ms.forEach(m=>molRoot.remove(m));return false;}return true;});}
+function updBonds(){const Y=new V(0,1,0);for(const x of bonds){const p=x.a.m.position,d=x.b.m.position.clone().sub(p),L=d.length()||.001,dir=d.clone().divideScalar(L);
+  const off=new V().crossVectors(dir,new V(0,0,1));if(off.lengthSq()<.01)off.set(1,0,0);off.normalize().multiplyScalar(.04);
+  x.ms.forEach((m,i)=>{const s=x.o===2?(i?1:-1):0,w=x.o===2?.02:.035;m.position.copy(p).addScaledVector(d,.5).addScaledVector(off,s);m.scale.set(w,L,w);m.quaternion.setFromUnitVectors(Y,dir);});}}
+const build=(def,pos)=>{const A=def.a.map(s=>atom(s[0],new V(s[1],s[2],s[3]).add(pos),s[4],s[5]));def.b.forEach(([i,j,o])=>bond(A[i],A[j],o||1));return A;};
+const rm=A=>{A.forEach(a=>{unbondAll(a);molRoot.remove(a.m);});atoms=atoms.filter(a=>!A.includes(a));};
+const prop=m=>{molRoot.add(m);props.push(m);return m;};
+const cent=A=>{const c=new V();A.forEach(a=>c.add((a.m||a).position));return c.divideScalar(A.length);};
+function lab(txt,get){const d=document.createElement('div');d.className='lab';d.innerHTML=txt;$('labels').appendChild(d);const l={d,get};labs.push(l);return l;}
+const clearLabs=()=>{labs.forEach(l=>l.d.remove());labs=[];};
+function clearAll(){atoms.forEach(a=>molRoot.remove(a.m));bonds.forEach(x=>x.ms.forEach(m=>molRoot.remove(m)));props.forEach(p=>molRoot.remove(p));atoms=[];bonds=[];props=[];clearLabs();hl=[];nucOp(.85);$('sub').textContent='';}
+
+/* ---- 분자 구조 정의 (원자 좌표 + 결합) ---- */
+const DEF={
+ O2:{a:[['O',-.17,0,0],['O',.17,0,0]],b:[[0,1,2]]},                                              // 산소: O=O
+ CO2:{a:[['O',-.38,0,0],['C',0,0,0],['O',.38,0,0]],b:[[0,1,2],[1,2,2]]},                         // 이산화탄소: O=C=O
+ H2O:{a:[['O',0,0,0],['H',-.24,-.19,0],['H',.24,-.19,0]],b:[[0,1],[0,2]]}};                      // 물: 굽은 모양
+function glucoseDef(){const a=[],b=[],Cs=[],Os=[],Hs=[],R=.35,Y=new V(0,1,0);                        // 포도당 C6H12O6 (육각 고리 + 곁가지)
+ const add=(el,p)=>{a.push([el,p.x,p.y,p.z]);return a.length-1;},ring=[],ri=[];
+ for(let i=0;i<6;i++){const t=i*PI/3;ring.push(new V(R*Math.cos(t),0,R*Math.sin(t)));ri.push(add(i<5?'C':'O',ring[i]));}
+ for(let i=0;i<6;i++)b.push([ri[i],ri[(i+1)%6]]);
+ for(let i=0;i<5;i++){const p=ring[i],d=p.clone().normalize(),s=i%2?1:-1,c=ri[i];Cs.push(c);
+  const h=add('H',p.clone().addScaledVector(d,.08).addScaledVector(Y,-s*.22));b.push([c,h]);Hs.push(h);
+  if(i<4){const o=add('O',p.clone().addScaledVector(d,.26).addScaledVector(Y,s*.17)),oh=add('H',p.clone().addScaledVector(d,.4).addScaledVector(Y,s*.3));b.push([c,o],[o,oh]);Os.push(o);Hs.push(oh);}
+  else{const q=p.clone().addScaledVector(d,.26).addScaledVector(Y,.2),c6=add('C',q),tan=new V(-d.z,0,d.x);b.push([c,c6]);Cs.push(c6);
+   const o6=add('O',q.clone().addScaledVector(d,.22).addScaledVector(Y,.14)),oh=add('H',q.clone().addScaledVector(d,.34).addScaledVector(Y,.3));b.push([c6,o6],[o6,oh]);Os.push(o6);Hs.push(oh);
+   [1,-1].forEach(k=>{const h6=add('H',q.clone().addScaledVector(tan,k*.15).addScaledVector(Y,.2));b.push([c6,h6]);Hs.push(h6);});}}
+ Os.push(ri[5]);return{a,b,Cs,Os,Hs};}
+const gl=glucoseDef();
+// 아미노산: 중심 탄소에 아미노기(-NH2), 카복시기(-COOH), 수소, 그리고 종류마다 다른 곁가지(R, 색 구슬)
+const aaDef=col=>({a:[['C',0,0,0],['N',-.34,.1,0],['H',-.46,.3,.05],['H',-.55,-.04,-.1],['C',.34,.12,0],['O',.5,.38,0],['O',.5,-.12,0],['H',.68,-.2,0],['H',0,-.3,.14],['R',0,.18,-.4,col,.2]],
+ b:[[0,1],[1,2],[1,3],[0,4],[4,5,2],[4,6],[6,7],[0,8],[0,9]]});
+function dnaBuild(np){const pr=[[0xff8a65,0x4fc3f7],[0x4fc3f7,0xff8a65],[0xffd54f,0x81c784],[0x81c784,0xffd54f]],A=[];let p1,p2;           // DNA 이중나선
+ for(let i=0;i<14;i++){const t=i*.6,y=(i-6.5)*.19,c=pr[(i*3+1)%4],a1=atom('B',new V(.4*Math.cos(t),y,.4*Math.sin(t)).add(np),c[0],.085),a2=atom('B',new V(-.4*Math.cos(t),y,-.4*Math.sin(t)).add(np),c[1],.085);
+  bond(a1,a2);if(p1){bond(p1,a1);bond(p2,a2);}p1=a1;p2=a2;A.push(a1,a2);}return A;}
+const mrnaBuild=(pos,gap)=>{const cs=[0xff8a65,0xffd54f,0x81c784,0x4fc3f7,0xff8a65],A=cs.map((c,i)=>atom('B',new V((i-2)*gap,0,0).add(pos),c,.1));for(let i=1;i<5;i++)bond(A[i-1],A[i]);return A;};
+
+/* ============ 4. 시간 진행(트윈): 일시정지·속도 조절·단계 건너뛰기를 지원 ============ */
+let playing=true,speed=1,runId=0,fast=false,frameW=[],hl=[];
+const nf=()=>new Promise(r=>frameW.push(r));
+async function tw(d,fn){if(fast){fn(1);return;}const my=runId;let t=0;while(t<d){const dt=await nf();if(my!==runId)throw'cancel';if(playing)t+=dt*speed;const u=Math.min(t/d,1);fn(u*u*(3-2*u));}fn(1);}
+const wait=d=>tw(d,()=>{});
+async function par(...ps){const my=runId;await Promise.all(ps.map(p=>p.catch(e=>{if(e!=='cancel')console.error(e);})));if(my!==runId)throw'cancel';}
+async function along(A,pts,dur){const ms=A.map(a=>a.m||a),s0=ms.map(m=>m.position.clone()),c=cent(ms.map(m=>({m}))),cv=new THREE.CatmullRomCurve3([c,...pts]);
+  await tw(dur,u=>{const o=cv.getPoint(u).sub(c);ms.forEach((m,i)=>m.position.copy(s0[i]).add(o));});}
+async function look(t,dist,dur=1.5){const c0=camera.position.clone(),t0=controls.target.clone(),c1=t.clone().addScaledVector(new V(.25,.3,1).normalize(),dist);
+  await tw(dur,u=>{camera.position.lerpVectors(c0,c1,u);controls.target.lerpVectors(t0,t,u);});}
+const nucOp=v=>{const n=cells[cell.type].parts.nucleus;n&&(n[0].children[0].material.opacity=v);};
+const fl=o=>{o.userData.flash=1;}, sub=t=>{$('sub').textContent=t;};
+const mito=()=>cell.parts.mito[0].position;
+const portNear=p=>{const d=p.clone().normalize();return cell.ports.reduce((b,q)=>q.d.dot(d)>b.d.dot(d)?q:b);};
+const inPath=(pt,tgt)=>[pt.in,pt.in.clone().lerp(tgt,.4),tgt];
+function starMesh(){const s=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.16:.4,t=i*PI/5,x=Math.sin(t)*r,y=Math.cos(t)*r;i?s.lineTo(x,y):s.moveTo(x,y);}s.closePath();
+  const g=new THREE.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false});g.center();const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffb300}));m.renderOrder=3;m.userData.spin=1;m.scale.setScalar(.001);return prop(m);}
+
+/* ============ 5-A. 에너지를 만드는 반응: 포도당 1분자 + 산소 6분자 → 이산화탄소 6분자 + 물 6분자 + 에너지 ============ */
+const W={};
+async function E1(){hl=['membrane'];clearLabs();const m=mito(),pt=portNear(m);await look(V0,17,1.2);
+  const G=build(gl,pt.out.clone());W.G=G;lab('포도당 C₆H₁₂O₆',()=>cent(G));
+  const stop=m.clone().add(new V(-2.6,1.3,1.4));await along(G,inPath(pt,stop),3.2);
+  W.O=[];lab('산소 O₂ ×6',()=>W.O[0]&&cent(W.O[0]));
+  await par(...[0,1,2,3,4,5].map(i=>(async()=>{await wait(i*.4);const A=build(DEF.O2,pt.out.clone());W.O[i]=A;
+    const tg=stop.clone().add(new V(.9+(i%3)*.55,-.9+(i/3|0)*.55,0));await along(A,inPath(pt,tg),2.6);})()));}
+async function E2(){hl=['mito'];clearLabs();const m=mito(),{G,O}=W;
+  const slots=O.map((_,k)=>m.clone().add(new V(1.25*Math.cos(k*PI/3),.62*Math.sin(k*PI/3),k%2?.4:-.4)));
+  await par(look(m,5.6,1.8),along(G,[m],2.6),...O.map((A,k)=>along(A,[slots[k]],2.6)));
+  lab('포도당 1분자',()=>cent(G));lab('산소 6분자',()=>cent(O[0]));fl(cell.parts.mito[0]);}
+async function E3(){hl=['mito'];clearLabs();const m=mito(),{G,O}=W,all=[...G,...O.flat()];W.CO2=[];W.H2O=[];
+  sub('결합이 끊어집니다…');all.forEach(unbondAll);const b0=all.map(a=>a.m.position.clone());
+  await tw(1.4,()=>all.forEach((a,i)=>a.m.position.copy(b0[i]).add(jit(.03))));
+  sub('원자가 새로운 짝을 찾아 이동합니다…');
+  const xs=[-1.1,0,1.1],sp=(i,y)=>m.clone().add(new V(xs[i%3],y,i<3?-.45:.45)),tg=new Map();
+  for(let i=0;i<6;i++){const c=sp(i,.55),w=sp(i,-.5);                                // 원자 매핑: 탄소→CO₂, 산소분자의 한 O는 CO₂로, 다른 O는 H₂O로
+    tg.set(G[gl.Cs[i]],c);tg.set(G[gl.Os[i]],c.clone().add(new V(-.38,0,0)));tg.set(O[i][0],c.clone().add(new V(.38,0,0)));
+    tg.set(O[i][1],w);tg.set(G[gl.Hs[2*i]],w.clone().add(new V(-.24,-.19,0)));tg.set(G[gl.Hs[2*i+1]],w.clone().add(new V(.24,-.19,0)));}
+  const s0=all.map(a=>a.m.position.clone()),sw=all.map(()=>jit(.5));
+  await tw(3.2,u=>all.forEach((a,i)=>a.m.position.lerpVectors(s0[i],tg.get(a),u).addScaledVector(sw[i],Math.sin(PI*u))));
+  for(let i=0;i<6;i++){const c=G[gl.Cs[i]],o1=G[gl.Os[i]],o2=O[i][0],w=O[i][1],h1=G[gl.Hs[2*i]],h2=G[gl.Hs[2*i+1]];
+    bond(o1,c,2);bond(c,o2,2);bond(w,h1);bond(w,h2);W.CO2.push([o1,c,o2]);W.H2O.push([w,h1,h2]);}
+  sub('새 분자 완성! 에너지가 방출됩니다.');fl(cell.parts.mito[0]);
+  const st=starMesh();W.star=st;st.position.copy(m).add(new V(0,.4,0));await tw(1.3,u=>{st.scale.setScalar(u*2.2);st.position.y=m.y+.4+u*1.3;});
+  lab('이산화탄소 CO₂ ×6',()=>cent(W.CO2[0]));lab('물 H₂O ×6',()=>cent(W.H2O[0]));lab('에너지',()=>st.position);await wait(1.5);}
+async function E4(){hl=[];clearLabs();const m=mito(),pt=portNear(m);look(V0,17,2).catch(()=>{});sub('이산화탄소와 물은 세포막을 지나 밖으로, 에너지는 세포 활동에 쓰입니다.');
+  const tgs=[cell.parts.nucleus[0],cell.parts.golgi[0],cell.parts.ribo[cell.parts.ribo.length-1]],st=W.star;
+  const out=[...W.CO2,...W.H2O].map((A,i)=>(async()=>{await wait(i*.3);await along(A,[m.clone().add(new V(0,0,1.6)),pt.in,pt.out],3.4);rm(A);})());
+  const en=tgs.map((t,i)=>(async()=>{const s=i?st.clone():st;if(i)prop(s);const p=new V();t.getWorldPosition(p);await wait(i*.4);
+    const a=s.position.clone();await tw(3,u=>{s.position.lerpVectors(a,p,u);});fl(t);await tw(.8,u=>s.scale.setScalar(2.2*(1-u)+.001));})());
+  await par(...out,...en);}
+
+/* ============ 5-B. 단백질을 만드는 반응: DNA 정보 → 아미노산 연결(물 방출) → 소포체 → 골지체 → 세포 밖 ============ */
+async function P1(){const np=cell.parts.nucleus[0].position;hl=['nucleus'];clearLabs();nucOp(.2);await look(np,6.5,1.5);
+  const D=dnaBuild(np);W.dna=D;lab('DNA (유전 정보)',()=>np.clone().add(new V(0,1.5,0)));sub('DNA의 한 부분(유전 정보)이 읽힙니다.');
+  await tw(1.4,u=>D.slice(8,16).forEach(a=>a.m.scale.setScalar(.085*(1+.9*Math.sin(PI*u)))));
+  const R=mrnaBuild(np.clone().add(new V(.9,0,.2)),.35);W.mrna=R;clearLabs();lab('정보 복사본(RNA)',()=>cent(R).add(new V(0,.5,0)));sub('복사한 정보를 핵 밖 라이보솜으로 보냅니다.');
+  await along(R,[np.clone().add(new V(1.6,.2,1.2)),cell.mainRibo.clone().add(new V(0,.3,.3))],3.2);nucOp(.85);}
+async function P2(){hl=['membrane','ribo'];clearLabs();const R0=cell.mainRibo,pt=portNear(R0),cols=[0xff4081,0xffa726,0x66bb6a,0x26c6da,0xab47bc];W.AA=[];await look(V0,17,1.4);
+  lab('아미노산 (단백질의 재료)',()=>W.AA[0]&&cent(W.AA[0]));sub('곁가지(R, 색 구슬)가 달라서 아미노산 종류가 다릅니다.');
+  await par(...cols.map((c,i)=>(async()=>{await wait(i*.6);const A=build(aaDef(c),pt.out.clone());W.AA[i]=A;const tg=R0.clone().add(new V(-2.5+i*1.0,-2.2,.9));await along(A,inPath(pt,tg),3);})()));}
+async function P3(){hl=['ribo'];clearLabs();const R0=cell.mainRibo,{AA,mrna}=W;fl(cell.mainDot);
+  const rb=new THREE.Group(),lo=ell(std(0xf2c230,{transparent:true,opacity:.3,depthWrite:false}),2.9,.65,.85),up=ell(std(0xffe082,{transparent:true,opacity:.3,depthWrite:false}),2.6,.36,.65);
+  lo.position.y=-.4;up.position.y=.42;rb.add(lo,up);rb.position.copy(R0);prop(rb);rb.scale.setScalar(.001);
+  const ms0=mrna.map(a=>a.m.position.clone());
+  await par(look(R0,8,1.6),tw(1.6,u=>{rb.scale.setScalar(Math.max(u,.001));mrna.forEach((a,i)=>a.m.position.lerpVectors(ms0[i],R0.clone().add(new V(i-2,0,0)),u));}));
+  lab('라이보솜 (확대 모형)',()=>R0.clone().add(new V(-2.6,.9,0)));lab('정보 복사본(RNA)',()=>R0.clone().add(new V(2.2,.5,0)));
+  const slot=i=>R0.clone().add(new V(i-2,-.55,0));
+  for(let i=0;i<5;i++){const A=AA[i];sub('아미노산이 정보 순서대로 하나씩 도착합니다 ('+(i+1)+'/5)');
+    await along(A,[A[0].m.position.clone().lerp(slot(i),.5).add(new V(0,.8,0)),slot(i)],1.6);const b=mrna[i].m;await tw(.5,u=>b.scale.setScalar(.1*(1+.8*Math.sin(PI*u))));
+    if(i){const a=AA[i-1],n=A;sub('아미노산끼리 연결되며 물 1분자가 떨어져 나옵니다 (연결 '+i+'번째)');
+      unbond(a[4],a[6]);unbond(n[1],n[2]);bond(a[4],n[1]);bond(a[6],n[2]);                       // 탈수 결합: -OH와 -H가 물이 되어 떨어짐
+      const wat=[a[6],a[7],n[2]],c=a[6].m.position.clone().add(new V(-.1,1.1,.5)),w0=wat.map(x=>x.m.position.clone()),off=[V0,new V(-.24,-.19,0),new V(.24,-.19,0)];
+      await tw(.8,u=>wat.forEach((x,k)=>x.m.position.lerpVectors(w0[k],c.clone().add(off[k]),u)));
+      const L=lab('물 H₂O',()=>cent(wat));await along(wat,[c.clone().add(new V(0,1.2,.8))],1);unlab(L);rm(wat);}}
+  clearLabs();lab('단백질 (아미노산이 길게 연결)',()=>R0.clone().add(new V(0,1.2,0)));W.rb=rb;sub('아미노산 5개가 연결된 단백질이 완성되었습니다.');await wait(2);}
+const unlab=l=>{l.d.remove();labs=labs.filter(x=>x!==l);};
+async function P4(){hl=['er'];clearLabs();const R0=cell.mainRibo,g=cell.parts.golgi[0],gp=g.position,pt=portNear(gp),{AA,rb}=W;
+  const chain=AA.flat(),c=cent(chain);sub('(완성된 단백질을 작은 모양으로 단순화해 표시합니다)');
+  const ic=prop(new THREE.Mesh(new THREE.TorusKnotGeometry(.5,.18,64,10),new THREE.MeshStandardMaterial({color:0xff5fa2,roughness:.4})));ic.position.copy(R0);ic.scale.setScalar(.001);
+  const p0=chain.map(a=>a.m.position.clone());
+  await par(look(V0,16,1.8),tw(1.6,u=>{chain.forEach((a,i)=>a.m.position.lerpVectors(p0[i],R0,u));ic.scale.setScalar(Math.max(.001,u*.7));rb.scale.setScalar(Math.max(.001,1-u));}));
+  rm(chain);lab('단백질',()=>ic.position);
+  const erp=R0.clone().add(new V(.9,-.9,-1.1));
+  sub('소포체: 물질 이동 통로를 따라 이동');fl(cell.parts.er[0]);await tw(2.4,u=>ic.position.copy(R0).lerp(erp,u));
+  sub('골지체: 단백질을 모아 분비');await par(look(gp,8,2.4),tw(2.6,u=>{ic.position.copy(erp).lerp(gp,u);}));fl(g);await wait(.8);
+  sub('세포막을 통해 세포 밖으로 분비');const cv=new THREE.CatmullRomCurve3([gp.clone(),pt.in.clone().lerp(gp,.3),pt.in,pt.out]);hl=['golgi'];
+  await par(look(V0,16,2.8),tw(3,u=>ic.position.copy(cv.getPoint(u))));await tw(.8,u=>ic.scale.setScalar(.7*(1-u)+.001));}
+
+/* ============ 5-C. 광합성(식물세포): 이산화탄소 6 + 물 6 + 빛에너지 → 포도당 1 + 산소 6 ============ */
+const chl=()=>cell.parts.chloro[0].position;
+async function F1(){hl=['chloro'];clearLabs();const c=chl(),pt=portNear(c);await look(V0,17,1.3);W.L=[];W.C=[];W.H=[];
+  const stop=(i,k)=>c.clone().add(new V((k?.8:-3.2)+(i%3)*.7,.9+(i/3|0)*.6,1.6));
+  for(let i=0;i<5;i++){const m=prop(new THREE.Mesh(new THREE.ConeGeometry(.13,.5,8),new THREE.MeshBasicMaterial({color:0xfff176})));m.rotation.x=PI;m.position.set(c.x+(i-2)*.5,7.8,c.z);m.renderOrder=3;W.L[i]=m;}   // 빛: 아래로 향하는 노란 화살
+  lab('빛',()=>W.L[2].position);lab('이산화탄소 CO₂ ×6',()=>W.C[0]&&cent(W.C[0]));lab('물 H₂O ×6',()=>W.H[0]&&cent(W.H[0]));
+  const mol=(def,arr,k,i)=>(async()=>{await wait(.4*i);const A=build(def,pt.out.clone());arr[i]=A;await along(A,inPath(pt,stop(i,k)),2.8);})();
+  await par(...W.L.map((m,i)=>(async()=>{await wait(.2*i);await along([m],[c.clone().add(new V((i-2)*.5,3.2,0)),c.clone().add(new V((i-2)*.5,1.9,0))],3);})()),
+    ...[0,1,2,3,4,5].map(i=>mol(DEF.CO2,W.C,0,i)),...[0,1,2,3,4,5].map(i=>mol(DEF.H2O,W.H,1,i)));}
+async function F2(){hl=['chloro'];clearLabs();const c=chl(),{C,H,L}=W,sp=(i,y)=>c.clone().add(new V([-1.1,0,1.1][i%3],y,i<3?-.45:.45));
+  await par(look(c,5.8,1.8),...C.map((A,i)=>along(A,[sp(i,.55)],2.6)),...H.map((A,i)=>along(A,[sp(i,-.5)],2.6)),...L.map((m,i)=>along([m],[c.clone().add(new V((i-2)*.5,1.9,0))],2.6)));
+  lab('빛',()=>L[2].position);lab('이산화탄소 ×6',()=>cent(C[0]));lab('물 ×6',()=>cent(H[0]));fl(cell.parts.chloro[0]);}
+async function F3(){hl=['chloro'];clearLabs();const c=chl(),{C,H,L}=W,all=[...C.flat(),...H.flat()],ch=cell.parts.chloro[0];
+  sub('엽록체가 빛에너지를 흡수합니다…');const l0=L.map(m=>m.position.clone());
+  await tw(1.5,u=>L.forEach((m,i)=>{m.position.lerpVectors(l0[i],c,u);m.scale.setScalar(Math.max(.001,1-u));}));fl(ch);
+  sub('결합이 끊어집니다…');all.forEach(unbondAll);const b0=all.map(a=>a.m.position.clone());
+  await tw(1.4,()=>all.forEach((a,i)=>a.m.position.copy(b0[i]).add(jit(.03))));
+  sub('원자가 새로운 짝을 찾아 이동합니다…');
+  const Gt=[],tg=new Map(),gp=c.clone().add(new V(0,.2,0));                       // 원자 매핑: CO₂의 C·O → 포도당, 물의 H → 포도당, 나머지 O → 산소(O₂)
+  for(let i=0;i<6;i++){Gt[gl.Cs[i]]=C[i][1];Gt[gl.Os[i]]=C[i][0];Gt[gl.Hs[2*i]]=H[i][1];Gt[gl.Hs[2*i+1]]=H[i][2];}
+  Gt.forEach((a,j)=>tg.set(a,gp.clone().add(new V(gl.a[j][1],gl.a[j][2],gl.a[j][3]))));
+  for(let k=0;k<6;k++){const s=c.clone().add(new V(1.25*Math.cos(k*PI/3),.62*Math.sin(k*PI/3),k%2?.4:-.4));tg.set(C[k][2],s.clone().add(new V(-.17,0,0)));tg.set(H[k][0],s.clone().add(new V(.17,0,0)));}
+  const s0=all.map(a=>a.m.position.clone()),sw=all.map(()=>jit(.5));
+  await tw(3.2,u=>all.forEach((a,i)=>a.m.position.lerpVectors(s0[i],tg.get(a),u).addScaledVector(sw[i],Math.sin(PI*u))));
+  gl.b.forEach(([i,j])=>bond(Gt[i],Gt[j]));W.PG=Gt;W.PO=[];for(let k=0;k<6;k++){bond(C[k][2],H[k][0],2);W.PO.push([C[k][2],H[k][0]]);}
+  sub('포도당 1분자와 산소 6분자 완성! (빛에너지가 포도당에 저장됩니다)');lab('포도당 C₆H₁₂O₆',()=>cent(Gt));lab('산소 O₂ ×6',()=>cent(W.PO[0]));fl(ch);await wait(2);}
+async function F4(){hl=['mito'];clearLabs();const c=chl(),m=mito(),{PG,PO}=W,used=PO.slice(0,2),mid=c.clone().lerp(m,.5).add(new V(0,.8,1.2));
+  sub('포도당과 산소 일부가 마이토콘드리아로 이동합니다.');lab('포도당',()=>cent(PG));lab('다시 쓰이는 산소',()=>cent(used[0]));lab('남은 산소',()=>cent(PO[3]));
+  await par(look(m,7,2),along(PG,[mid,m.clone()],3.5),...used.map((A,i)=>along(A,[mid,m.clone().add(new V(i?.8:-.8,.6,.5))],3.5)));
+  clearLabs();sub('마이토콘드리아에서 산소를 써서 포도당을 분해합니다.');fl(cell.parts.mito[0]);
+  const all=[...PG,...used.flat()],b0=all.map(a=>a.m.position.clone());await tw(2,u=>all.forEach((a,i)=>a.m.position.copy(b0[i]).lerp(m,u*.6).add(jit(.04*(1-u)))));
+  rm(all);W.R=[0,1,2,3].map(i=>build(i<2?DEF.CO2:DEF.H2O,m.clone()));
+  const st=starMesh();W.star2=st;st.position.copy(m);
+  await par(tw(1.6,u=>{st.scale.setScalar(u*1.8+.001);st.position.y=m.y+u*1.5;}),...W.R.map((A,i)=>along(A,[m.clone().add(new V(i%2?1:-1,i<2?.7:-.7,1))],1.6)));
+  lab('CO₂',()=>cent(W.R[0]));lab('H₂O',()=>cent(W.R[2]));lab('에너지',()=>st.position);sub('산소를 쓴 결과 이산화탄소, 물, 에너지가 나옵니다. (분자 수는 줄여서 표현)');await wait(3);}
+async function F5(){hl=['chloro','membrane'];clearLabs();const c=chl(),pt=portNear(c),out=W.PO.slice(2);W.star2.scale.setScalar(.001);
+  sub('호흡에서 나온 이산화탄소와 물은 엽록체에서 다시 쓰일 수 있습니다.');
+  await par(look(c,9,1.8),...W.R.map((A,i)=>along(A,[c.clone().add(new V((i-1.5)*.6,.3,.8))],2.8)));W.R.forEach(rm);
+  sub('남은 산소는 세포막과 세포벽을 지나 세포 밖으로 나갑니다.');lab('밖으로 나가는 산소 O₂',()=>out[0][0].m.parent&&cent(out[0]));
+  await par(look(pt.in.clone(),8,2),...out.map((A,i)=>(async()=>{await wait(1+i*.7);await along(A,[c.clone().add(new V(0,0,1.8)),pt.in,pt.out],4.5);})()));await wait(1.5);}
+const REACT={
+ photo:{steps:[
+  {t:'① 빛·이산화탄소·물이 들어옴',d:'식물세포의 <b>엽록체</b>는 <b>빛</b>을 받고, <b>이산화탄소</b>와 <b>물</b>은 세포막을 지나 세포 안으로 들어옵니다.',run:F1},
+  {t:'② 엽록체로 모임',d:'세포질을 지나 <b>엽록체</b> 안에 이산화탄소 6분자와 물 6분자가 모입니다.',run:F2},
+  {t:'③ 빛에너지로 포도당·산소 생성',d:'엽록체가 빛에너지를 흡수하면 결합이 끊어지고 원자가 새로 결합해 <b>포도당과 산소</b>가 만들어집니다.<br><b>6CO₂ + 6H₂O + 빛에너지 → C₆H₁₂O₆ + 6O₂</b>',run:F3},
+  {t:'④ 산소가 마이토콘드리아에서 다시 쓰임',d:'광합성으로 생긴 <b>산소의 일부</b>는 같은 세포의 <b>마이토콘드리아</b>에서 포도당을 분해하는 데 쓰입니다.',run:F4},
+  {t:'⑤ 남은 산소가 밖으로 나감',d:'빛이 강해 광합성이 호흡보다 활발하면, <b>남은 산소</b>가 세포 밖으로 나갑니다.',run:F5}]},
+ energy:{steps:[
+  {t:'① 필요한 물질이 세포 안으로',d:'세포막의 통로(노란색)를 통해 <b>포도당 1분자</b>와 <b>산소 6분자</b>가 세포 안으로 들어옵니다.',run:E1},
+  {t:'② 마이토콘드리아 안으로 이동',d:'세포질을 지나 <b>마이토콘드리아</b> 안에서 포도당과 산소가 만납니다.',run:E2},
+  {t:'③ 분해되고 새로 결합',d:'결합이 끊어지고 원자가 새로 짝을 이뤄 <b>이산화탄소·물</b>이 되며 에너지가 방출됩니다.<br><b>C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + 에너지</b>　(원자의 종류와 수는 그대로!)',run:E3},
+  {t:'④ 내보내고, 에너지는 활용',d:'이산화탄소와 물은 세포 밖으로 나가고, 에너지는 세포의 생명활동에 쓰입니다.',run:E4}]},
+ protein:{steps:[
+  {t:'① 핵: 유전 정보(DNA)',d:'핵 속 <b>DNA</b>의 유전 정보에 따라 만들 단백질이 정해지고, 그 정보가 복사되어 라이보솜으로 전달됩니다.',run:P1},
+  {t:'② 재료(아미노산) 들어오기',d:'단백질의 재료인 <b>아미노산</b>이 세포막을 지나 라이보솜 근처로 모입니다.',run:P2},
+  {t:'③ 라이보솜: 아미노산 연결',d:'<b>라이보솜</b>에서 정보의 순서대로 아미노산이 하나씩 연결됩니다. 연결될 때마다 물이 1분자씩 떨어져 나옵니다.',run:P3},
+  {t:'④ 소포체 → 골지체 → 세포 밖',d:'만들어진 단백질은 <b>소포체</b>(이동 통로)와 <b>골지체</b>(분비)를 거쳐 세포 밖으로 분비됩니다.',run:P4}]}};
+
+/* ============ 6. UI ============ */
+let rx='energy',cur=0,auto=true,selected=null;
+async function go(k,cont){const my=++runId,R=REACT[rx];cur=k;
+  if(!cont){clearAll();fast=true;for(let i=0;i<k;i++){try{await R.steps[i].run();}catch(e){}}fast=false;if(my!==runId)return;}
+  const s=R.steps[k];$('cap').innerHTML=`<b>${s.t}</b><br>${s.d}`;$('sub').textContent='';
+  document.querySelectorAll('#steps button').forEach((b,i)=>b.classList.toggle('on',i===k));
+  try{await s.run();if(my===runId&&auto&&k<R.steps.length-1){await wait(1.2);go(k+1,true);}}catch(e){if(e!=='cancel')console.error(e);}}
+function buildSteps(){$('steps').innerHTML='';REACT[rx].steps.forEach((s,i)=>{const b=document.createElement('button');b.textContent=['①','②','③','④','⑤'][i];b.onclick=()=>go(i);$('steps').appendChild(b);});}
+function setReact(r){rx=r;$('rEnergy').classList.toggle('on',r==='energy');$('rProtein').classList.toggle('on',r==='protein');$('rPhoto').classList.toggle('on',r==='photo');buildSteps();go(0);}
+function select(k){
+  selected=k;
+  $('info').innerHTML=`<button id="bClose" aria-label="닫기">✕</button><h2>${INFO[k][0]}</h2><p>${INFO[k][1]}</p>`;
+  $('info').classList.add('open');$('bClose').onclick=()=>{$('info').classList.remove('open');selected=null;};
+}
+function buildChips(){$('chips').innerHTML='';['membrane',...(cell.plant?['wall']:[]),'cyto','nucleus','mito',...(cell.plant?['chloro','vacuole']:[]),'er','golgi','ribo'].forEach(k=>{const b=document.createElement('button');b.textContent=INFO[k][0];b.onclick=()=>select(k);$('chips').appendChild(b);});}
+function setCell(t){cell.group.visible=false;cell=cells[t];cell.group.visible=true;$('bAnimal').classList.toggle('on',t==='animal');$('bPlant').classList.toggle('on',t==='plant');buildChips();applyOp();$('rPhoto').style.display=cell.plant?'':'none';if(!cell.plant&&rx==='photo'){setReact('energy');return;}go(cur);}
+const applyOp=()=>cells.animal.shells.concat(cells.plant.shells).forEach(s=>s.m.opacity=+$('rOp').value+s.off);
+$('bAnimal').onclick=()=>setCell('animal');$('bPlant').onclick=()=>setCell('plant');
+$('rEnergy').onclick=()=>setReact('energy');$('rProtein').onclick=()=>setReact('protein');$('rPhoto').onclick=()=>setReact('photo');
+$('bPlay').onclick=()=>{playing=!playing;$('bPlay').textContent=playing?'⏸':'▶';};
+$('bPrev').onclick=()=>go(Math.max(0,cur-1));$('bNext').onclick=()=>go(Math.min(REACT[rx].steps.length-1,cur+1));$('bRe').onclick=()=>go(0);
+$('cAuto').onchange=e=>auto=e.target.checked;$('rSpeed').oninput=e=>speed=+e.target.value;$('rOp').oninput=applyOp;
+$('cRot').onchange=e=>controls.autoRotate=e.target.checked;
+let cutOn=false;
+$('bCut').onclick=()=>{cutOn=!cutOn;setCut(cutOn);$('bCut').classList.toggle('on',cutOn);$('bCut').setAttribute('aria-pressed',cutOn);
+  if(cutOn){const t=controls.target,d=camera.position.distanceTo(t);camera.position.set(t.x,t.y+d*.12,t.z+d*.99);}};
+const zoom=v=>{uz=Math.min(3.5,Math.max(.6,v));resize();};
+$('bIn').onclick=()=>zoom(uz*1.3);$('bOut').onclick=()=>zoom(uz/1.3);
+$('bFit').onclick=()=>{zoom(1);controls.target.set(0,0,0);camera.position.set(cutOn?0:4,cutOn?2:5,17);};
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>(e.pointerType==='touch'?12:5))return;
+  const r=renderer.domElement.getBoundingClientRect();mouse.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(mouse,camera);
+  const keyOf=o=>{while(o&&!(o.userData&&o.userData.key))o=o.parent;return o&&o.userData.key;};
+  const ks=ray.intersectObjects(cell.group.children,true).filter(h=>h.object.visible).map(h=>keyOf(h.object)).filter(Boolean);const k=ks.find(k=>k!=='membrane'&&k!=='wall')||ks[0];if(k)select(k);});
+
+/* ============ 7. 렌더 루프 ============ */
+const clock=new THREE.Clock(),tmp=new V();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),w=frameW;frameW=[];w.forEach(f=>f(dt));
+  updBonds();props.forEach(p=>{if(p.userData.spin&&playing)p.rotation.y+=dt*3;});
+  for(const k in cell.parts)cell.parts[k].forEach(o=>{const g=(selected===k?.5:0)+(hl.includes(k)?.3:0)+o.userData.flash*.9;
+    o.traverse(c=>{if(c.material&&c.material.emissiveIntensity!==undefined)c.material.emissiveIntensity=g;});if(playing)o.userData.flash=Math.max(0,o.userData.flash-dt*1.4);});
+  const W_=renderer.domElement.clientWidth,H_=renderer.domElement.clientHeight;
+  Object.values(cells).forEach(c=>c.tags&&c.tags.forEach(t=>{const on=c===cell&&$('cTag').checked&&camera.position.distanceTo(controls.target)/uz>11;if(!on){t.d.style.display='none';return;}t.get(tmp);tmp.project(camera);t.d.style.display=tmp.z<1?'block':'none';t.d.style.left=(tmp.x*.5+.5)*W_+'px';t.d.style.top=(-tmp.y*.5+.5)*H_+'px';}));
+  labs.forEach(l=>{const p=l.get();if(!p){l.d.style.display='none';return;}tmp.copy(p).add(new V(0,.55,0)).project(camera);
+    l.d.style.display=tmp.z<1?'block':'none';l.d.style.left=(tmp.x*.5+.5)*W_+'px';l.d.style.top=(-tmp.y*.5+.5)*H_+'px';});
+  controls.update();renderer.render(scene,camera);}
+buildChips();buildSteps();go(0);frame();
+</script></body></html>
